@@ -28,7 +28,7 @@
 准备带有 macOS 26 SDK 的 Xcode 或 Command Line Tools。本版本用 Swift 6.3.3 和 macOS 26.5 SDK 验证。请在登录桌面后的终端中执行，构建脚本会用独立的临时剪贴板做测试。
 
 ```bash
-git clone https://github.com/joek26369/VoiceEN.git
+git clone https://github.com/JoekLab/VoiceEN.git
 cd VoiceEN
 bash build.sh
 open build
