@@ -2,9 +2,11 @@
 
 在 Mac 上点进输入框，轻按一次 **Ctrl**，说普通话，再按一次 **Ctrl**。VoiceEN 把英文写到原来的光标处，留给你核对和发送。
 
-适合在英文聊天、网页表单和商务邮件中使用。你可以用中文组织思路，省去切到翻译网站、复制译文、再找回原输入框的步骤。VoiceEN 常驻菜单栏，和现有输入法一起使用。
+**[下载 VoiceEN 1.4.1 安装包（DMG）](https://github.com/JoekLab/VoiceEN/releases/download/v1.4.1/VoiceEN-1.4.1-macOS-arm64.dmg)** · [备用 ZIP](https://github.com/JoekLab/VoiceEN/releases/download/v1.4.1/VoiceEN-1.4.1-macOS-arm64.zip) · [版本说明](https://github.com/JoekLab/VoiceEN/releases/tag/v1.4.1)
 
-**版本 1.4.1** · Apple 芯片 Mac · macOS 26 或更高版本 · 默认本机翻译，无需 API Key
+适用于 **Apple 芯片 Mac（M 系列）和 macOS 26 或更高版本**。下载后无需编译，默认本机翻译，无需 API Key。应用采用本地签名，尚未经过 Apple 公证，首次打开请看[安装说明](#安装)。
+
+VoiceEN 常驻菜单栏，和现有输入法一起使用。写英文消息、填网页表单或回商务邮件时，你可以用中文组织思路，省去切到翻译网站、复制译文、再找回原输入框的步骤。
 
 ## 看一个例子
 
@@ -19,11 +21,14 @@
 
 ## 安装
 
-### 已经拿到应用包
+1. 下载上方 **DMG**，双击打开，把「口述中译英.app」拖到旁边的 **Applications（应用程序）** 文件夹。升级时先退出旧版。
+2. 弹出磁盘映像，从「应用程序」打开「口述中译英」。选择 ZIP 的用户可直接解压，将里面的应用拖入「应用程序」后打开。两种格式任选一种即可。
+3. 在屏幕顶部菜单栏找到 **「译」**，按下方「第一次使用」完成授权。
 
-解压后把「口述中译英.app」拖到个人「应用程序」文件夹，再双击打开。启动后在屏幕顶部菜单栏找到 **「译」**。本地构建的应用使用临时签名，未经 Apple 公证。如果系统阻止打开，可以审阅源码并在自己的 Mac 上构建。
+如果 macOS 提示无法验证开发者，请先核对下载来源和 [SHA-256 校验值](https://github.com/JoekLab/VoiceEN/releases/download/v1.4.1/SHA256SUMS.txt)。确认信任此版本后，可按 [Apple 官方说明](https://support.apple.com/zh-cn/102445) 在「系统设置 → 隐私与安全性」中查看「仍要打开」选项。如果系统提示应用已损坏或包含恶意软件，请停止安装。
 
-### 从源码构建
+<details>
+<summary>开发者选读 · 从源码构建</summary>
 
 准备带有 macOS 26 SDK 的 Xcode 或 Command Line Tools。本版本用 Swift 6.3.3 和 macOS 26.5 SDK 验证。请在登录桌面后的终端中执行，构建脚本会用独立的临时剪贴板做测试。
 
@@ -35,6 +40,8 @@ open build
 ```
 
 也可以从 GitHub 的 **Code → Download ZIP** 下载源码，解压后在项目目录执行最后两行。把生成的 `build/口述中译英.app` 拖到个人「应用程序」文件夹。升级时先退出正在运行的旧版。
+
+</details>
 
 ## 第一次使用
 
