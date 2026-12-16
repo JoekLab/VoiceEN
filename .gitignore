@@ -1,0 +1,34 @@
+# Build and local verification output
+/build/
+/work/
+.build/
+DerivedData/
+*.app/
+*.dSYM/
+*.zip
+*.dmg
+*.pkg
+*.xcuserstate
+xcuserdata/
+.DS_Store
+
+# Keep local settings, credentials, recordings and logs off GitHub.
+.env
+.env.*
+*.key
+*.p8
+*.pem
+*.p12
+*.pfx
+*.mobileprovision
+*.keychain*
+*.xcconfig
+secrets.*
+*.local.*
+*.plist
+!/Info.plist
+*.log
+*.aiff
+*.wav
+*.m4a
+*.caf

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VoiceEN-Check · 网页输入自测</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 24px 16px; display: grid; place-items: center;
+      font: 15px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+      color: #162c31; background: #f1f5f5;
+    }
+    main {
+      width: min(100%, 510px); min-width: 0; padding: clamp(20px,5vw,32px);
+      border-radius: 22px; border: 1px solid #dbe5e6; background: white;
+      box-shadow: 0 14px 46px rgba(23,58,65,.07), 0 2px 5px rgba(23,58,65,.03);
+    }
+    header, .line, .brand { display: flex; align-items: center; gap: 8px; }
+    header, .line { justify-content: space-between; flex-wrap: wrap; }
+    header, footer, .line, .sample { color: #50666c; font-size: 13px; }
+    .brand { font-weight: 600; color: #11665d; }
+    svg { width: 25px; height: 25px; }
+    h1 { margin: 20px 0 4px; font-size: 23px; font-weight: 650; }
+    p { margin: 0; }
+    .sample span { margin-left: 8px; color: #213e45; font-size: 15px; }
+    #VoiceEN-Check {
+      margin: 22px 0 12px; padding: 16px; min-height: 124px; max-height: 38vh;
+      border: 1px solid #ccd9dc; border-radius: 14px; outline: none;
+      white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto;
+      font-size: 17px; caret-color: #0a796e;
+    }
+    #VoiceEN-Check:focus { border-color: #198579; box-shadow: 0 0 0 3px #e4f5f1; }
+    .result { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+    .result::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .result[data-state="ok"] { color: #087458; }
+    .result[data-state="different"] { color: #9b5b12; }
+    footer { margin-top: 22px; padding-top: 16px; border-top: 1px solid #e5eced; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 28 28" aria-hidden="true">
+          <rect width="28" height="28" rx="8" fill="#11665d"/>
+          <path d="M6 12v4m4-8v12m4-15v18m4-14v10m4-7v4" stroke="white" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        口述中译英
+      </div>
+      <span>本地自测</span>
+    </header>
+    <h1>网页输入自测</h1>
+    <p class="sample">预期英文<span id="sample" lang="en">The meeting starts at three.</span></p>
+    <div id="VoiceEN-Check" role="textbox" contenteditable="true" aria-multiline="true" aria-label="VoiceEN-Check" spellcheck="false"></div>
+    <div class="line" role="status" aria-live="polite" aria-atomic="true">
+      <span class="result" id="result">等待输入</span>
+      <span id="route">粘贴 0 次</span>
+    </div>
+    <footer>仅在此页试填，不会发送任何内容。确认结果后即可关闭此页。</footer>
+  </main>
+  <script>
+    const editor = document.getElementById('VoiceEN-Check');
+    const expected = document.getElementById('sample').textContent;
+    const result = document.getElementById('result');
+    const route = document.getElementById('route');
+    let pasteCount = 0;
+    let pendingPaste = false;
+    editor.addEventListener('paste', () => {
+      pasteCount += 1;
+      pendingPaste = true;
+      route.textContent = '粘贴 ' + pasteCount + ' 次';
+      setTimeout(() => { pendingPaste = false; }, 0);
+    });
+    editor.addEventListener('input', event => {
+      const text = editor.innerText;
+      const rounds = [1, 2, 3].find(n => text === expected.repeat(n)) || 0;
+      const match = rounds > 0;
+      document.title = 'VoiceEN-Check [' + rounds + '] · 网页输入自测';
+      const empty = text === '' || text === '\n';
+      result.dataset.state = empty ? 'waiting' : match ? 'ok' : 'different';
+      result.textContent = empty ? '等待输入' : match ? '英文与样例完全一致 · ' + rounds + ' 次' : '与样例不一致';
+      const viaPaste = pendingPaste || (event.inputType || '').startsWith('insertFromPaste');
+      route.textContent = (viaPaste ? '粘贴输入' : '其他输入') + ' · 粘贴 ' + pasteCount + ' 次';
+      pendingPaste = false;
+    });
+    window.addEventListener('load', () => editor.focus(), { once: true });
+  </script>
+</body>
+</html>
