@@ -1,16 +1,16 @@
-**边说边译：对着 Mac 说中文，VoiceEN 会把英文译文直接填进当前输入框。无需切换窗口，也不用手动复制粘贴。**
+<p align="center">
+  <img src="assets/voiceen.png" width="128" height="128" alt="VoiceEN 应用图标">
+</p>
+
+<h1 align="center">VoiceEN · 边说边译写</h1>
+
+**边说边译写：对着 Mac 说中文，VoiceEN 会把英文译文直接填进当前输入框。无需切换窗口，也不用手动复制粘贴。**
 
 1、支持**本地离线翻译**，也可通过 **API Key** 调用 AI 大模型翻译。
 
 2、支持按场合选择轻松自然的「**日常聊天**」或更正式的「**商务英语**」。
 
 下载好语言包后，默认使用本地离线翻译，无需密钥，**完全免费**。你也可以用自己的 API Key 让 AI 直接翻译。
-
-<p align="center">
-  <img src="assets/voiceen.png" width="128" height="128" alt="VoiceEN 应用图标">
-</p>
-
-<h1 align="center">VoiceEN · 口述中译英</h1>
 
 比如，有人发帖分享了一个解决办法。你点进回复框，轻按一次 **Ctrl** 开始说话，说完再按一次 **Ctrl**。
 
