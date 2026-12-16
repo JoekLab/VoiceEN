@@ -1,10 +1,16 @@
+**边说边译：对着 Mac 说中文，VoiceEN 会把英文译文直接填进当前输入框。无需切换窗口，也不用手动复制粘贴。**
+
+1、支持**本地离线翻译**，也可通过 **API Key** 调用 AI 大模型翻译。
+
+2、支持按场合选择轻松自然的「**日常聊天**」或更正式的「**商务英语**」。
+
+下载好语言包后，默认使用本地离线翻译，无需密钥，**完全免费**。你也可以用自己的 API Key 让 AI 直接翻译。
+
 <p align="center">
   <img src="assets/voiceen.png" width="128" height="128" alt="VoiceEN 应用图标">
 </p>
 
 <h1 align="center">VoiceEN · 口述中译英</h1>
-
-**回英文帖时，对着 Mac 说中文，VoiceEN 会自动翻成英文，直接填进回复框。** 不用切换窗口，也不用复制粘贴。
 
 比如，有人发帖分享了一个解决办法。你点进回复框，轻按一次 **Ctrl** 开始说话，说完再按一次 **Ctrl**。
 
@@ -16,7 +22,7 @@
 
 **[下载 VoiceEN 1.4.1 安装包（DMG）](https://github.com/JoekLab/VoiceEN/releases/download/v1.4.1/VoiceEN-1.4.1-macOS-arm64.dmg)** · [备用 ZIP](https://github.com/JoekLab/VoiceEN/releases/download/v1.4.1/VoiceEN-1.4.1-macOS-arm64.zip) · [版本说明](https://github.com/JoekLab/VoiceEN/releases/tag/v1.4.1)
 
-适用于 **Apple 芯片 Mac（M 系列）和 macOS 26 或更高版本**。下载后无需编译，默认本机翻译，无需 API Key。应用采用本地签名，尚未经过 Apple 公证，首次打开请看[安装说明](#安装)。
+适用于 **Apple 芯片 Mac（M 系列）和 macOS 26 或更高版本**。下载后无需编译。应用采用本地签名，尚未经过 Apple 公证，首次打开请看[安装说明](#安装)。
 
 ## 聊天和写邮件也能用
 
