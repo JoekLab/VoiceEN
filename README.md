@@ -1,4 +1,8 @@
-# VoiceEN · 口述中译英
+<p align="center">
+  <img src="assets/voiceen.png" width="128" height="128" alt="VoiceEN 应用图标">
+</p>
+
+<h1 align="center">VoiceEN · 口述中译英</h1>
 
 **回英文帖时，对着 Mac 说中文，VoiceEN 会自动翻成英文，直接填进回复框。** 不用切换窗口，也不用复制粘贴。
 
