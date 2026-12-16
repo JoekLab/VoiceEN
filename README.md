@@ -1,14 +1,22 @@
 # VoiceEN · 口述中译英
 
-在 Mac 上点进输入框，轻按一次 **Ctrl**，说普通话，再按一次 **Ctrl**。VoiceEN 把英文写到原来的光标处，留给你核对和发送。
+**回英文帖时，对着 Mac 说中文，VoiceEN 会自动翻成英文，直接填进回复框。** 不用切换窗口，也不用复制粘贴。
+
+比如，有人发帖分享了一个解决办法。你点进回复框，轻按一次 **Ctrl** 开始说话，说完再按一次 **Ctrl**。
+
+> **你说**　「我也遇到了这个问题，你的办法管用，谢谢！」
+>
+> **回复框里出现**　I had the same issue. Your fix worked for me. Thanks!
+
+你可以直接修改译文，确认后再点发送。VoiceEN 不会自动发帖。
 
 **[下载 VoiceEN 1.4.1 安装包（DMG）](https://github.com/JoekLab/VoiceEN/releases/download/v1.4.1/VoiceEN-1.4.1-macOS-arm64.dmg)** · [备用 ZIP](https://github.com/JoekLab/VoiceEN/releases/download/v1.4.1/VoiceEN-1.4.1-macOS-arm64.zip) · [版本说明](https://github.com/JoekLab/VoiceEN/releases/tag/v1.4.1)
 
 适用于 **Apple 芯片 Mac（M 系列）和 macOS 26 或更高版本**。下载后无需编译，默认本机翻译，无需 API Key。应用采用本地签名，尚未经过 Apple 公证，首次打开请看[安装说明](#安装)。
 
-VoiceEN 常驻菜单栏，和现有输入法一起使用。写英文消息、填网页表单或回商务邮件时，你可以用中文组织思路，省去切到翻译网站、复制译文、再找回原输入框的步骤。
+## 聊天和写邮件也能用
 
-## 看一个例子
+VoiceEN 常驻 Mac 菜单栏，可以和你现有的输入法一起用。回复消息或写邮件时，同样可以说中文，让英文出现在光标处。
 
 在聊天框里说「不急，你有空了发我就行。」两种 AI 风格可以这样表达。
 
