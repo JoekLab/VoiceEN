@@ -9,6 +9,12 @@ swift icon.swift
 iconutil -c icns work/voice/VoiceEN.iconset -o "$APP/Contents/Resources/VoiceEN.icns"
 compiler=(xcrun swiftc -swift-version 5 -target arm64-apple-macos26.0 -parse-as-library)
 ai_sources=(TranslationPlan.swift APIKeyStore.swift AIClient.swift)
+speech_sources=(Engine.swift SpeechService.swift)
+"${compiler[@]}" "${speech_sources[@]}" SpeechWorker.swift -o build/VoiceENSpeech
+codesign --force -s - --identifier local.qk.SpeakMandarinToEnglish.speech build/VoiceENSpeech
+cp build/VoiceENSpeech "$APP/Contents/MacOS/"
+"${compiler[@]}" "${speech_sources[@]}" SpeechServiceTests.swift -o build/testSpeech
+build/testSpeech
 "${compiler[@]}" CtrlTap.swift CtrlTapTests.swift -o build/testKeys
 build/testKeys
 "${compiler[@]}" TemporaryPaste.swift PasteTests.swift -o build/testPaste
@@ -19,11 +25,11 @@ build/testAIClient
 build/testPlan
 # The keychain test creates a temporary login keychain item. Run it only by hand.
 "${compiler[@]}" APIKeyStore.swift KeychainTests.swift -o build/testKeychain
-"${compiler[@]}" Engine.swift Target.swift TemporaryPaste.swift Preview.swift Integration.swift -o build/testDisplay
-"${compiler[@]}" Engine.swift Verify.swift -o build/verify
+"${compiler[@]}" "${speech_sources[@]}" Target.swift TemporaryPaste.swift Preview.swift Integration.swift -o build/testDisplay
+"${compiler[@]}" "${speech_sources[@]}" Verify.swift -o build/verify
 "${compiler[@]}" Target.swift TemporaryPaste.swift Preview.swift EditorTests.swift -o build/testEditor
-"${compiler[@]}" Engine.swift Target.swift TemporaryPaste.swift Preview.swift CtrlTap.swift InputCheck.swift Setup.swift \
+"${compiler[@]}" "${speech_sources[@]}" Target.swift TemporaryPaste.swift Preview.swift CtrlTap.swift InputCheck.swift Setup.swift \
     "${ai_sources[@]}" AISettings.swift App.swift -o "$APP/Contents/MacOS/VoiceEN"
 codesign --force -s - --identifier local.qk.SpeakMandarinToEnglish "$APP"
-codesign --verify --strict "$APP"
+codesign --verify --deep --strict "$APP"
 echo "$APP"

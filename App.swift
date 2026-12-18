@@ -181,7 +181,8 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
             }
             UserDefaults.standard.set(true,forKey:"initializedLogin")
         }
-        do {try await OnDevice.check(install:true,requireTranslation:false);hasAssets=true} catch {hasAssets=false}
+        let initialTurn = turn
+        try? await ensureSpeech(install:true, requireTranslation:false, key:initialTurn, quiet:true)
         rebuild()
         let intro = !UserDefaults.standard.bool(forKey:"aiSetupShown")
         UserDefaults.standard.set(true,forKey:"aiSetupShown")
@@ -290,13 +291,48 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
     func openPane(_ section:String){
         if let u=URL(string:"x-apple.systempreferences:com.apple.preference.security?"+section){NSWorkspace.shared.open(u)}
     }
+    private func reconnecting(_ attempt:Int, key:UUID, recorded:Bool) {
+        guard key == turn, !Task.isCancelled else { return }
+        phase="正在重连语音服务"
+        banner.show(phase+" · 第 \(attempt) 次",recorded
+            ? "正在用刚才的录音重试，无需重说。Esc 取消"
+            : "请看到「请说普通话」后再开口。Esc 取消")
+    }
+    private func updateReadiness(_ ready:Bool) {
+        guard hasAssets != ready else { return }
+        hasAssets=ready
+        saveReadiness()
+    }
+    private func ensureSpeech(install:Bool, requireTranslation:Bool, key:UUID, quiet:Bool=false) async throws {
+        do {
+            try await OnDevice.check(install:install, requireTranslation:false) { [weak self] attempt in
+                if !quiet { self?.reconnecting(attempt,key:key,recorded:false) }
+            }
+        } catch {
+            if turn == key && !Task.isCancelled { updateReadiness(false) }
+            throw error
+        }
+        guard key == turn, !Task.isCancelled else { throw CancellationError() }
+        updateReadiness(true)
+        if requireTranslation { try await OnDevice.checkLanguages() }
+    }
     @objc func checkAssets(){
         guard speech == nil, task == nil else{return}
-        phase="检查语言包"
-        Task{
-            do{try await OnDevice.check(install:true);hasAssets=true;banner.show("本地语音和翻译已就绪",shortcut+"   开始和结束",seconds:3)}
-            catch {hasAssets=false;banner.show("语言包未就绪",error.localizedDescription,seconds:6)}
-            phase="就绪"
+        let key=UUID();turn=key
+        hookCancel()
+        phase="检查语言包";item.button?.title="译…"
+        banner.show("正在检查离线语言包","首次下载可能需要一些时间。Esc 取消")
+        task=Task { @MainActor in
+            do {
+                try await ensureSpeech(install:true,requireTranslation:true,key:key,quiet:true)
+                guard key==turn else{return}
+                reset()
+                banner.show("本地语音和翻译已就绪",shortcut+"   开始和结束",seconds:3)
+            } catch {
+                guard key==turn else{return}
+                reset()
+                banner.show("检查未完成",error.localizedDescription,seconds:6)
+            }
         }
     }
     func forget(){
@@ -391,9 +427,8 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
                 guard key==turn else{return}
                 if dest?.forbidden == true {reset();banner.show("此处不支持口述","请避开密码框或终端，点入普通输入框",seconds:4);return}
                 destination=dest
-                try await OnDevice.check(install:false,requireTranslation:!sessionPlan.enabled)
+                try await ensureSpeech(install:false,requireTranslation:!sessionPlan.enabled,key:key)
                 guard key==turn else{return}
-                hasAssets=true
                 let rec=AudioCapture()
                 try rec.start()
                 speech=rec;phase="听写中";task=nil
@@ -413,7 +448,9 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
         banner.show("正在本机识别中文","请把光标留在原来的输入框     Esc  取消")
         task=Task { @MainActor in
             do{
-                let spoken=try await OnDevice.recognize(raw)
+                let spoken=try await OnDevice.recognize(raw) { [weak self] attempt in
+                    self?.reconnecting(attempt,key:key,recorded:true)
+                }
                 guard turn==key else{return}
                 try Task.checkCancellation()
                 banner.show("正在翻译  ·  "+selected.label,"请把光标留在原来的输入框     Esc  取消")
@@ -438,7 +475,13 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
                 let next=retry != nil ? "如果原输入框里没有这句话，请保持光标不动，点「再试输入」。" : report.hint
                 let hint=result.fallbackReason.map{$0+"。"+next} ?? next
                 present(EnglishResult(text:text,status:report.status+" · "+result.source,hint:hint),retry:retry)
-            }catch {guard turn==key else{return};reset();banner.show("本次未生成英文",error.localizedDescription,seconds:6)}
+            }catch {
+                guard turn==key else{return}
+                if let error = error as? SpeechFailure, error != .noSpeech, error != .audio {
+                    updateReadiness(false)
+                }
+                reset();banner.show("本次未生成英文",error.localizedDescription,seconds:6)
+            }
         }
     }
 }

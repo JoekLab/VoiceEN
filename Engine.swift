@@ -1,6 +1,5 @@
 import Foundation
 import AVFoundation
-import Speech
 import Translation
 
 struct VoiceError: LocalizedError {
@@ -52,19 +51,11 @@ final class AudioCapture: @unchecked Sendable {
 enum OnDevice {
     static let zh = Locale.Language(identifier:"zh-Hans")
     static let en = Locale.Language(identifier:"en-US")
-    static func transcriber() async throws -> SpeechTranscriber {
-        guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier:"zh-CN")) else { throw VoiceError("这台 Mac 暂不支持本地普通话识别") }
-        return SpeechTranscriber(locale:locale,preset:.transcription)
-    }
-    static func check(install:Bool, requireTranslation:Bool=true) async throws {
-        let t = try await transcriber()
-        if install, let request = try await AssetInventory.assetInstallationRequest(supporting:[t]) {
-            try await request.downloadAndInstall()
-        }
-        guard await AssetInventory.status(forModules:[t]) == .installed else { throw VoiceError("中文语音包未就绪，请在菜单里点「检查离线语言包」") }
+    static func check(install:Bool, requireTranslation:Bool=true, reconnect:SpeechService.Progress?=nil) async throws {
+        _ = try await SpeechService.run(install ? .prepare : .check, reconnect:reconnect)
         if requireTranslation {try await checkLanguages()}
     }
-    private static func checkLanguages() async throws {
+    static func checkLanguages() async throws {
         guard await LanguageAvailability().status(from: zh,to:en) == .installed else {
             throw VoiceError("请在系统设置的「通用 → 语言与地区 → 翻译语言」下载简体中文和美式英语")
         }
@@ -76,11 +67,12 @@ enum OnDevice {
         guard !result.isEmpty else {throw VoiceError("没有收到英文译文，请重试")}
         return result
     }
-    static func inputs(_ raw:[AVAudioPCMBuffer], to target:AVAudioFormat) throws -> [AnalyzerInput] {
+    static func convert(_ raw:[AVAudioPCMBuffer], to target:AVAudioFormat) throws -> [AVAudioPCMBuffer] {
         guard let original = raw.first?.format, let converter = AVAudioConverter(from:original,to:target) else {throw VoiceError("没有录到声音，请检查麦克风")}
         converter.primeMethod = .none
-        var inputs = [AnalyzerInput]()
+        var inputs = [AVAudioPCMBuffer]()
         for frame in raw {
+            try Task.checkCancellation()
             guard frame.format == original else {throw VoiceError("麦克风格式已变更，请重试")}
             let cap = AVAudioFrameCount(ceil(Double(frame.frameLength)*target.sampleRate/original.sampleRate))+128
             guard let out = AVAudioPCMBuffer(pcmFormat:target,frameCapacity:cap) else {throw VoiceError("无法处理音频")}
@@ -94,32 +86,25 @@ enum OnDevice {
             }
             if let err {throw err}
             guard status != .error else {throw VoiceError("音频转换失败")}
-            if out.frameLength > 0 {inputs.append(AnalyzerInput(buffer:out))}
+            if out.frameLength > 0 {inputs.append(out)}
         }
         return inputs
     }
-    static func recognize(_ raw:[AVAudioPCMBuffer]) async throws -> String {
-        let t = try await transcriber()
-        let analyzer = SpeechAnalyzer(modules:[t])
-        guard let f = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith:[t]) else { throw VoiceError("没有可用的语音格式") }
-        let audio = try inputs(raw,to:f)
-        guard !audio.isEmpty else {throw VoiceError("没听清，请再试一次")}
-        let stream = AsyncStream<AnalyzerInput> { continuation in
-            for x in audio { continuation.yield(x) }
-            continuation.finish()
+    // Fixed in-memory wire format. Convert once, then reuse these same bytes
+    // across attempts without asking for another recording or writing a file.
+    static let speechFormat = AVAudioFormat(commonFormat:.pcmFormatInt16, sampleRate:16_000,
+                                            channels:1, interleaved:false)!
+    static func speechData(_ raw:[AVAudioPCMBuffer]) throws -> Data {
+        var data = Data()
+        for frame in try convert(raw, to:speechFormat) {
+            guard let samples = frame.int16ChannelData?[0] else { throw SpeechFailure.audio }
+            data.append(UnsafeBufferPointer(start:samples, count:Int(frame.frameLength)))
         }
-        let collect = Task<String,Error> {
-            var text = ""
-            for try await res in t.results where res.isFinal { text += String(res.text.characters) }
-            return text.trimmingCharacters(in:.whitespacesAndNewlines)
-        }
-        do {
-            if let endTime = try await analyzer.analyzeSequence(stream) {try await analyzer.finalizeAndFinish(through:endTime)}
-            else {await analyzer.cancelAndFinishNow()}
-            let result = try await collect.value
-            guard !result.isEmpty else { throw VoiceError("没有识别到普通话，请重试") }
-            return result
-        } catch {collect.cancel();await analyzer.cancelAndFinishNow();throw error}
+        guard !data.isEmpty else { throw SpeechFailure.noSpeech }
+        return data
+    }
+    static func recognize(_ raw:[AVAudioPCMBuffer], reconnect:SpeechService.Progress?=nil) async throws -> String {
+        try await SpeechService.run(.recognize, audio:speechData(raw), reconnect:reconnect)
     }
     static func audioFile(_ url:URL) throws -> [AVAudioPCMBuffer] {
         let file = try AVAudioFile(forReading:url)
