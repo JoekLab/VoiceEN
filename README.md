@@ -1,13 +1,13 @@
 <p align="center">
-  <a href="https://github.com/JoekLab/VoiceEN/blob/main/assets/VoiceEN-demo.mp4"><img src="assets/VoiceEN-demo.jpg" width="640" alt="点击观看 VoiceEN 40 秒演示视频"></a><br>
-  <a href="https://github.com/JoekLab/VoiceEN/blob/main/assets/VoiceEN-demo.mp4"><strong>▶ 观看 VoiceEN 演示（40 秒，有声）</strong></a> · <a href="https://raw.githubusercontent.com/JoekLab/VoiceEN/main/assets/VoiceEN-demo.mp4">MP4 原片</a>
-</p>
-
-<p align="center">
   <img src="assets/voiceen.png" width="128" height="128" alt="VoiceEN 应用图标">
 </p>
 
 <h1 align="center">VoiceEN · 边说边译写</h1>
+
+<p align="center">
+  <a href="https://github.com/JoekLab/VoiceEN/blob/main/assets/VoiceEN-demo.mp4"><img src="assets/VoiceEN-demo.jpg" width="640" alt="点击观看 VoiceEN 40 秒演示视频"></a><br>
+  <a href="https://github.com/JoekLab/VoiceEN/blob/main/assets/VoiceEN-demo.mp4"><strong>▶ 观看 VoiceEN 演示（40 秒，有声）</strong></a> · <a href="https://raw.githubusercontent.com/JoekLab/VoiceEN/main/assets/VoiceEN-demo.mp4">MP4 原片</a>
+</p>
 
 **边说边译写：对着 Mac 电脑说中文，VoiceEN 会把英文译文直接填进当前输入框。无需切换窗口，也不用手动复制粘贴。**
 
