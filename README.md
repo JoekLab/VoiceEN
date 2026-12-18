@@ -1,4 +1,9 @@
 <p align="center">
+  <a href="https://github.com/JoekLab/VoiceEN/blob/main/assets/VoiceEN-demo.mp4"><img src="assets/VoiceEN-demo.jpg" width="640" alt="点击观看 VoiceEN 40 秒演示视频"></a><br>
+  <a href="https://github.com/JoekLab/VoiceEN/blob/main/assets/VoiceEN-demo.mp4"><strong>▶ 观看 VoiceEN 演示（40 秒，有声）</strong></a> · <a href="https://raw.githubusercontent.com/JoekLab/VoiceEN/main/assets/VoiceEN-demo.mp4">MP4 原片</a>
+</p>
+
+<p align="center">
   <img src="assets/voiceen.png" width="128" height="128" alt="VoiceEN 应用图标">
 </p>
 
