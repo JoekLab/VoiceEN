@@ -118,7 +118,7 @@ enum Translator {
     typealias Progress = @MainActor (Stage) -> Void
     typealias Local=(String) async throws -> String
     typealias Remote=(String,TranslationPlan) async throws -> String
-    static func viaAI(_ text:String,plan:TranslationPlan,unsavedKey:String="",
+    static func viaAI(_ text:String,plan:TranslationPlan,unsavedKey:String="",protectedTerms:Bool=false,
                       progress:Progress?=nil, loadKey:(URL) throws -> String? = APIKeyStore.load,
                       request:(String,String,URL,String,String) async throws -> String = AIClient.translate) async throws -> String {
         let safe=try plan.checked()
@@ -134,19 +134,31 @@ enum Translator {
         try Task.checkCancellation()
         await progress?(.provider)
         try Task.checkCancellation()
-        return try await request(text,safe.model,endpoint,key,safe.style.instruction)
+        var instruction = safe.style.instruction
+        if protectedTerms {
+            instruction += "\nTreat tokens matching VQ followed by six digits, X, digits and Z as proper names. Copy each token exactly once, unchanged, in its natural position. Never expand or explain a token."
+        }
+        return try await request(text,safe.model,endpoint,key,instruction)
     }
-    static func translate(_ spoken:String,plan:TranslationPlan,local:Local,
+    static func translate(_ spoken:String,plan:TranslationPlan,vocabulary:Vocabulary=Vocabulary(),local:Local,
                           progress:Progress?=nil, remote:Remote?=nil) async throws -> TranslatedMessage {
         try Task.checkCancellation()
+        let input=vocabulary.prepare(spoken)
+        try Task.checkCancellation()
+        if let phrase=input.shortcut {
+            return TranslatedMessage(text:phrase,source:"快捷短语 · 本机",fallbackReason:nil)
+        }
+        if let name=input.singleTerm {
+            return TranslatedMessage(text:name,source:"固定译名 · 本机",fallbackReason:nil)
+        }
         var failure:String?
         if plan.enabled {
             do {
                 let text: String
-                if let remote { text = try await remote(spoken,plan) }
-                else { text = try await viaAI(spoken,plan:plan,progress:progress) }
+                if let remote { text = try await remote(input.text,plan) }
+                else { text = try await viaAI(input.text,plan:plan,protectedTerms:input.termCount>0,progress:progress) }
                 try Task.checkCancellation()
-                return TranslatedMessage(text:text,source:plan.label,fallbackReason:nil)
+                return TranslatedMessage(text:try input.restore(text),source:plan.label+input.summary,fallbackReason:nil)
             }catch {
                 if Task.isCancelled || error is CancellationError {throw CancellationError()}
                 guard plan.fallback else {throw error}
@@ -156,8 +168,9 @@ enum Translator {
         try Task.checkCancellation()
         await progress?(failure == nil ? .local : .fallback)
         try Task.checkCancellation()
-        let text=try await local(spoken)
+        let text=try await local(input.text)
         try Task.checkCancellation()
-        return TranslatedMessage(text:text,source:failure == nil ? "本机" : "已改用本机",fallbackReason:failure)
+        let source = (failure == nil ? "本机" : "已改用本机") + input.summary
+        return TranslatedMessage(text:try input.restore(text),source:source,fallbackReason:failure)
     }
 }

@@ -98,7 +98,7 @@ import ServiceManagement
     @objc private func openAISettings(){owner.showAI()}
     @objc private func done(){window.close()}
     func windowWillClose(_ notification:Notification){
-        if !owner.aiSettings.visible {NSApp.setActivationPolicy(.accessory)}
+        if !owner.aiSettings.visible && !owner.vocabularyEditor.visible {NSApp.setActivationPolicy(.accessory)}
         owner.saveReadiness()
     }
 }

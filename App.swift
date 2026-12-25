@@ -16,14 +16,17 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
     }
     return noErr
 }
-@main @MainActor final class SpeakApp:NSObject, NSApplicationDelegate, NSMenuDelegate {
+@main @MainActor final class SpeakApp:NSObject, NSApplicationDelegate, NSMenuDelegate, VocabularyOwner {
     var item:NSStatusItem!
     let menu = NSMenu()
     lazy var banner=Banner()
     lazy var setup=Setup(owner:self)
     lazy var aiSettings=AISettings(owner:self)
+    lazy var vocabularyEditor=VocabularyEditor(owner:self)
     private(set) var plan=TranslationPlan.read()
+    private(set) var vocabulary=Vocabulary.read() ?? Vocabulary()
     private var sessionPlan=TranslationPlan()
+    private var sessionVocabulary=Vocabulary()
     lazy var preview:Preview = {
         let p=Preview()
         p.onCopy={ [weak self] in self?.copyLast() }
@@ -94,7 +97,7 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
         item.button?.toolTip="口述中译英"
         item.menu=menu
         menu.delegate=self
-        installEditMenu()
+        installEditMenu(name:name)
         var spec=EventTypeSpec(eventClass:OSType(kEventClassKeyboard),eventKind:UInt32(kEventHotKeyPressed))
         InstallEventHandler(GetApplicationEventTarget(),registeredKey,1,&spec,nil,&handler)
         attachModifierMonitor()
@@ -110,7 +113,8 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
     }
     func applicationDidBecomeActive(_ notification:Notification) {saveReadiness()}
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool {
-        if aiSettings.visible {showAI()}
+        if vocabularyEditor.visible {showVocabulary()}
+        else if aiSettings.visible {showAI()}
         else if !preview.isVisible {showStatus()}
         return true
     }
@@ -177,6 +181,7 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
             add("复制上次译文",#selector(copyLast))
         }
         menu.addItem(.separator())
+        add("自定义词库…",#selector(showVocabulary))
         add("AI 翻译设置…",#selector(showAI))
         for (i,title) in ["本机翻译","AI · 日常聊天","AI · 商务英语"].enumerated() {
             add(title,#selector(changeMode(_:)))
@@ -191,27 +196,29 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
         menu.addItem(.separator())
         add("退出口述中译英",#selector(quit))
     }
-    func installEditMenu(){
-        let main=NSMenu()
-        let app=NSMenu(title:name),edit=NSMenu(title:"编辑")
-        app.addItem(withTitle:"关闭窗口",action:#selector(NSWindow.performClose(_:)),keyEquivalent:"w")
-        app.addItem(withTitle:"退出"+name,action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
-        edit.addItem(withTitle:"剪切",action:#selector(NSText.cut(_:)),keyEquivalent:"x")
-        edit.addItem(withTitle:"复制",action:#selector(NSText.copy(_:)),keyEquivalent:"c")
-        edit.addItem(withTitle:"粘贴",action:#selector(NSText.paste(_:)),keyEquivalent:"v")
-        edit.addItem(withTitle:"全选",action:#selector(NSText.selectAll(_:)),keyEquivalent:"a")
-        for group in [app,edit] {
-            let entry=NSMenuItem()
-            main.addItem(entry)
-            entry.submenu=group
-        }
-        NSApp.mainMenu=main
-    }
     func applyPlan(_ next:TranslationPlan) throws {
         let safe=try next.checked()
         try safe.persist()
         plan=safe
         rebuild()
+    }
+    func applyVocabulary(_ next:Vocabulary) throws {
+        let checked = try next.checked()
+        try checked.persist()
+        vocabulary = checked
+    }
+    func vocabularyEditorDidClose() {
+        if !setup.visible && !aiSettings.visible {NSApp.setActivationPolicy(.accessory)}
+    }
+    @objc func showVocabulary() {
+        guard task==nil,speech==nil,NSApp.modalWindow==nil else{return}
+        preview.hide()
+        guard let saved=Vocabulary.read() else {
+            banner.show("无法读取词库","已保留原数据。请检查词库备份后重试。",seconds:6,warning:true)
+            return
+        }
+        if !vocabularyEditor.visible {vocabulary=saved}
+        vocabularyEditor.show()
     }
     @objc func showAI() {
         guard task==nil,speech==nil,NSApp.modalWindow==nil else{return}
@@ -398,8 +405,9 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
         guard task == nil else{return}
         guard micOK && AXIsProcessTrusted() else {showStatus();return}
         banner.screen=Banner.pointerScreen
-        if NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid() && (setup.visible || aiSettings.visible) {banner.show("请先点入目标输入框","点入其他应用的输入框后，短按 Ctrl 并松开。",seconds:3);return}
+        if NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid() && (setup.visible || aiSettings.visible || vocabularyEditor.visible) {banner.show("请先点入目标输入框","点入其他应用的输入框后，短按 Ctrl 并松开。",seconds:3);return}
         sessionPlan=plan
+        sessionVocabulary=vocabulary
         preview.hide()
         let key=UUID();turn=key
         hookCancel()
@@ -411,7 +419,10 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
                 if dest?.forbidden == true {reset();banner.show("此处不支持口述","请避开密码框或终端，点入普通输入框",seconds:4);return}
                 destination=dest
                 if let display=dest?.display { banner.screen=display }
-                try await ensureSpeech(install:false,requireTranslation:!sessionPlan.enabled,key:key)
+                // A complete shortcut or name needs only local speech recognition.
+                // For other utterances OnDevice.translate verifies languages before use.
+                let hasDirectInput=sessionVocabulary.entries.contains { $0.enabled && $0.kind != .correction }
+                try await ensureSpeech(install:false,requireTranslation:!sessionPlan.enabled && !hasDirectInput,key:key)
                 guard key==turn else{return}
                 let rec=AudioCapture()
                 try rec.start()
@@ -451,7 +462,7 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
                 }
                 guard turn==key else{return}
                 try Task.checkCancellation()
-                let result=try await Translator.translate(spoken,plan:selected,
+                let result=try await Translator.translate(spoken,plan:selected,vocabulary:sessionVocabulary,
                     local:{try await OnDevice.translate($0)},progress:{ [weak self] stage in
                         self?.translating(stage,key:key)
                     })

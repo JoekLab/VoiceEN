@@ -107,13 +107,19 @@ enum OnDevice {
         _ = try await SpeechService.run(install ? .prepare : .check, reconnect:reconnect)
         if requireTranslation {try await checkLanguages()}
     }
-    static func checkLanguages() async throws {
-        // The first lookup after a cold start can report an installed pair as missing.
-        if await LanguageAvailability().status(from: zh,to:en) == .installed { return }
-        try await Task.sleep(nanoseconds:300_000_000)
-        guard await LanguageAvailability().status(from: zh,to:en) == .installed else {
-            throw VoiceError("请在系统设置的「通用 → 语言与地区 → 翻译语言」下载简体中文和美式英语")
+    static func checkLanguages(installed: () async -> Bool = {
+        await LanguageAvailability().status(from: zh, to: en) == .installed
+    }) async throws {
+        // A cold translation service may still report missing packs after 300 ms.
+        // Retry only the status lookup, never the translation or input itself.
+        for delay in [0, 300_000_000, 900_000_000] as [UInt64] {
+            if delay > 0 { try await Task.sleep(nanoseconds: delay) }
+            try Task.checkCancellation()
+            let ready = await installed()
+            try Task.checkCancellation()
+            if ready { return }
         }
+        throw VoiceError("请在系统设置的「通用 → 语言与地区 → 翻译语言」下载简体中文和美式英语")
     }
     static func translate(_ text:String) async throws -> String {
         try await checkLanguages()

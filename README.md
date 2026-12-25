@@ -30,9 +30,25 @@ https://github.com/user-attachments/assets/7257d123-c9f4-46a9-8d9f-1af6f3552413
 
 你可以直接修改译文，确认后再点发送。VoiceEN 不会自动发帖。
 
-**[下载 VoiceEN 1.4.3 安装包（DMG）](https://github.com/JoekLab/VoiceEN/releases/download/v1.4.3/VoiceEN-1.4.3-macOS-arm64.dmg)** · [备用 ZIP](https://github.com/JoekLab/VoiceEN/releases/download/v1.4.3/VoiceEN-1.4.3-macOS-arm64.zip) · [版本说明](https://github.com/JoekLab/VoiceEN/releases/tag/v1.4.3)
+**[下载 VoiceEN 1.4.4 安装包（DMG）](https://github.com/JoekLab/VoiceEN/releases/download/v1.4.4/VoiceEN-1.4.4-macOS-arm64.dmg)** · [备用 ZIP](https://github.com/JoekLab/VoiceEN/releases/download/v1.4.4/VoiceEN-1.4.4-macOS-arm64.zip) · [版本说明](https://github.com/JoekLab/VoiceEN/releases/tag/v1.4.4)
 
 适用于 **Apple 芯片 Mac（M 系列）和 macOS 26 或更高版本**。下载后无需编译。应用采用本地签名，尚未经过 Apple 公证，首次打开请看[安装说明](#安装)。
+
+## 1.4.4 新增自定义词库
+
+把常说的名字、容易听错的词和常用回复存进 **译 → 自定义词库…**。点「新增词条」，选好类型，填写两栏，按 ⌘S 保存。下次口述就会生效。
+
+| 类型 | 例子 | 什么时候生效 |
+| --- | --- | --- |
+| 固定译名 | 口述中译英 → VoiceEN | 单独说或放在句子里，都能保留指定的英文拼写和大小写 |
+| 纠正误听 | 快考同 → 快考通 | 在本机识别后纠正，也能接着匹配固定译名 |
+| 快捷短语 | 会议确认 → Thanks, see you at the meeting! | 只在整句口令匹配时展开，在长句中提到它不会触发 |
+
+例如，再加一条固定译名「快考通 → Quick Pass Exam」。如果「我用快考通准备考试」被识别成「我用快考同准备考试」，VoiceEN 会先纠错，再保留英文名。本机翻译示例为 *I use Quick Pass Exam to prepare for the exam.*
+
+在「本机试一试」输入文字，就能预览已保存词条的替换效果。预览不录音、不联网，也不翻译整句。
+
+<img src="assets/voiceen-vocabulary.png" width="760" alt="自定义词库窗口展示固定译名、纠正误听和整句快捷短语的本机预览">
 
 ## 怎么知道已经开始录音？
 
@@ -61,7 +77,7 @@ VoiceEN 常驻 Mac 菜单栏，可以和你现有的输入法一起用。回复�
 2. 弹出磁盘映像，从「应用程序」打开「口述中译英」。选择 ZIP 的用户可直接解压，将里面的应用拖入「应用程序」后打开。两种格式任选一种即可。
 3. 在屏幕顶部菜单栏找到 **「译」**，按下方「第一次使用」完成授权。
 
-如果 macOS 提示无法验证开发者，请先核对下载来源和 [SHA-256 校验值](https://github.com/JoekLab/VoiceEN/releases/download/v1.4.3/SHA256SUMS.txt)。确认信任此版本后，可按 [Apple 官方说明](https://support.apple.com/zh-cn/102445) 在「系统设置 → 隐私与安全性」中查看「仍要打开」选项。如果系统提示应用已损坏或包含恶意软件，请停止安装。
+如果 macOS 提示无法验证开发者，请先核对下载来源和 [SHA-256 校验值](https://github.com/JoekLab/VoiceEN/releases/download/v1.4.4/SHA256SUMS.txt)。确认信任此版本后，可按 [Apple 官方说明](https://support.apple.com/zh-cn/102445) 在「系统设置 → 隐私与安全性」中查看「仍要打开」选项。如果系统提示应用已损坏或包含恶意软件，请停止安装。
 
 <details>
 <summary>开发者选读 · 从源码构建</summary>
@@ -126,7 +142,8 @@ open build
 ## 数据如何处理
 
 - **录音** 在 Mac 上用 Apple SpeechAnalyzer 识别，应用不保存录音文件或听写日志。本机模式用 Apple TranslationSession 翻译。
-- **AI 模式** 向你选择的服务发送本次识别出的文字、风格提示、模型和鉴权信息。录音和原输入框正文不会随请求发送。服务商可能按自己的政策处理请求。涉及敏感信息时可切回本机模式。
+- **自定义词库** 保存在本机偏好设置中，请勿存放密码或密钥。单独说出固定译名或整句快捷口令时，直接在本机生成结果，无需请求翻译或读取 AI 密钥。
+- **AI 模式** 向你选择的服务发送经词库处理的文字、风格提示、模型和鉴权信息。纠错后的内容可能出现在请求中。匹配到的固定译名会先换成临时标记，翻译后在本机还原。整本词库、录音和原输入框正文不会随请求发送。服务商可能按自己的政策处理请求。涉及敏感信息时可切回本机模式。
 - **密钥** 按最终接口地址分别存入本机登录钥匙串。已保存的密钥留空即可沿用，更换地址不会把旧密钥带到新服务。可在原接口的设置中点「删除密钥」。每位使用者应使用自己的密钥，不要把它写入源码、配置示例、截图或 Issue。
 - **自动输入** 优先向原控件写入或调用粘贴。临时粘贴会尽量恢复原剪贴板，并保留期间新复制的内容。剪贴板受保护或无法安全恢复时，可改为逐字输入。手动点「复制英文」会替换剪贴板内容。
 - **最近译文** 在内存中保留约两分钟，可从「译」菜单查看或复制。偏好设置会记录所选模式、模型、接口地址和最近一次写入状态，不保存译文正文。
@@ -139,8 +156,9 @@ open build
 | [Engine.swift](Engine.swift) · [ProgressBanner.swift](ProgressBanner.swift) | 录音、音量检测、本机识别、系统翻译和进度浮窗 |
 | [SpeechService.swift](SpeechService.swift) · [SpeechWorker.swift](SpeechWorker.swift) | 本机语音服务连接、超时和自动重试 |
 | [TranslationPlan.swift](TranslationPlan.swift) · [AIClient.swift](AIClient.swift) | 两种风格的提示词、接口请求、结果校验和本机回退 |
+| [Vocabulary.swift](Vocabulary.swift) · [VocabularyEditor.swift](VocabularyEditor.swift) | 自定义词库、纠错、固定译名、快捷短语和本机预览 |
 | [AISettings.swift](AISettings.swift) · [APIKeyStore.swift](APIKeyStore.swift) | 设置窗口和钥匙串 |
 | [Target.swift](Target.swift) · [TemporaryPaste.swift](TemporaryPaste.swift) | 原输入框定位、光标检查、直接输入和剪贴板恢复 |
 | [Preview.swift](Preview.swift) · [InputCheck.swift](InputCheck.swift) | 译文预览、重试和专用输入框测试 |
 
-`bash build.sh` 会运行语音重连、音量检测、快捷键、独立剪贴板、模拟 API 和翻译模式测试，无需真实密钥。构建完成后可运行 `build/testProgress --panels` 检查录音与进度提示，或运行 `build/testEditor`，用专用窗口检查连续输入、选区替换和焦点保护。更多测试和卸载步骤见[使用说明](使用说明.md)。
+`bash build.sh` 会运行词库匹配与存储、语音重连、音量检测、快捷键、独立剪贴板、模拟 API 和翻译模式测试，无需真实密钥。构建完成后可运行 `build/testVocabularyLocal` 用已安装的离线语言包检查固定译名和本机回退，运行 `build/testProgress --panels` 检查录音与进度提示，或运行 `build/testEditor`，用专用窗口检查连续输入、选区替换和焦点保护。更多测试和卸载步骤见[使用说明](使用说明.md)。

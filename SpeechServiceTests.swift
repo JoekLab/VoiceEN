@@ -58,6 +58,28 @@ import Speech
         try await cancelled.value
         print("PASS: connection codes, fresh status checks, retry limits, permanent errors and cancellation")
 
+        var probes = 0
+        try await OnDevice.checkLanguages { probes += 1; return probes == 3 }
+        precondition(probes == 3)
+        probes = 0
+        do {
+            try await OnDevice.checkLanguages { probes += 1; return false }
+            fatalError("unavailable language pair accepted")
+        } catch is VoiceError { precondition(probes == 3) }
+        let stopped = Task {
+            var calls = 0
+            do {
+                try await OnDevice.checkLanguages {
+                    calls += 1
+                    withUnsafeCurrentTask { $0?.cancel() }
+                    return false
+                }
+                fatalError("cancelled language check continued")
+            } catch is CancellationError { precondition(calls == 1) }
+        }
+        try await stopped.value
+        print("PASS: translation pack cold start, missing pair and cancelled check")
+
         let start = ContinuousClock.now
         do {
             _ = try await SpeechService.request(.check,audio:Data(),executable:simulated,timeout:0.25)

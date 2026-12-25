@@ -273,6 +273,6 @@ import AppKit
         window.makeFirstResponder(nil)
         secret.stringValue=""
         info.stringValue=""
-        if !owner.setup.visible {NSApp.setActivationPolicy(.accessory)}
+        if !owner.setup.visible && !owner.vocabularyEditor.visible {NSApp.setActivationPolicy(.accessory)}
     }
 }
