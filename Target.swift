@@ -17,7 +17,7 @@ enum Delivery {
         case .confirmed: title="已输入英文"; detail="英文已填入原输入框，请核对后自行发送。"
         case .attempted: title="已尝试输入"; detail="请核对原输入框。如果没有英文，可复制后按 ⌘V。"
         case .changed: title="未写入"; detail="窗口或光标已改变。请复制后到目标位置按 ⌘V。"
-        case .noField: title="未写入"; detail="未找到可编辑输入框。请先点入输入框再轻按 Ctrl。"
+        case .noField: title="未写入"; detail="未找到可编辑输入框。请先点入输入框，再短按 Ctrl 并松开。"
         case .unavailable: title="未写入"; detail="输入被中断。可复制后到目标位置按 ⌘V。"
         case .unsupported: title="未写入"; detail="当前输入框不支持直接输入。请复制后按 ⌘V。"
         }
@@ -36,6 +36,24 @@ enum Delivery {
     let count:Int?
     let isInput:Bool
     let webBased:Bool
+    // AX uses a top-left origin on the primary display. Resolve once per
+    // dictation, so moving the pointer cannot move the status to another screen.
+    var display:NSScreen? {
+        let screens=NSScreen.screens
+        guard screens.count>1, let window,
+              let pos=Self.attr(window,kAXPositionAttribute), CFGetTypeID(pos)==AXValueGetTypeID(),
+              let size=Self.attr(window,kAXSizeAttribute), CFGetTypeID(size)==AXValueGetTypeID() else {return nil}
+        var origin=CGPoint.zero, dimensions=CGSize.zero
+        guard AXValueGetValue(unsafeBitCast(pos,to:AXValue.self),.cgPoint,&origin),
+              AXValueGetValue(unsafeBitCast(size,to:AXValue.self),.cgSize,&dimensions) else {return nil}
+        let frame=CGRect(x:origin.x,y:screens[0].frame.maxY-origin.y-dimensions.height,
+                         width:dimensions.width,height:dimensions.height)
+        func overlap(_ screen:NSScreen)->CGFloat {
+            let area=frame.intersection(screen.frame)
+            return area.width*area.height
+        }
+        return screens.filter { overlap($0)>0 }.max { overlap($0)<overlap($1) }
+    }
     static var pendingPaste:TemporaryPaste?
     static func cleanUp() { pendingPaste?.restore();pendingPaste=nil }
     static func attr(_ elem:AXUIElement,_ name:String) -> CFTypeRef? {

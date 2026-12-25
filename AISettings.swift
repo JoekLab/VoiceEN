@@ -86,7 +86,7 @@ import AppKit
         model.placeholderString="填写服务商提供的模型名称"
         secret.placeholderString="粘贴密钥，保存到本机钥匙串"
         button(forgetKey,"删除密钥",#selector(removeKey),455,319,107)
-        label("支持 HTTPS 的 Chat Completions 接口。密钥按接口地址单独保存。",122,359,438,37,12,.regular,.secondaryLabelColor)
+        label("使用 HTTPS Chat Completions。密钥按接口地址保存。\n钥匙串弹窗中，信任本应用可选「始终允许」以免每次确认。",122,353,438,37,12,.regular,.secondaryLabelColor)
         place(fallback,24,391,530,25)
         label("语音在本机识别。启用后，所选服务会收到识别出的文字和翻译指令。\n测试连接只翻译上方例句。测试和口述翻译都可能产生 API 费用。",26,426,533,45,13,.regular,.secondaryLabelColor)
         rule(480)
@@ -109,7 +109,7 @@ import AppKit
         example.stringValue=style.example
     }
     private func resetMessage() {
-        message("选好风格后点「保存并启用」。轻按 Ctrl 开始口述，再按一次输入英文。")
+        message("点「保存并启用」后，短按 Ctrl 松开说话，说完再短按一次。无需按住。")
     }
     private func updateAccess() {
         let available = pending == nil
@@ -199,7 +199,13 @@ import AppKit
             message("正在用「"+selected.style.title+"」翻译上方例句…")
             pending=Task { @MainActor [weak self] in
                 do {
-                    let result=try await Translator.viaAI(TranslationPlan.example,plan:selected,unsavedKey:input)
+                    let result=try await Translator.viaAI(TranslationPlan.example,plan:selected,unsavedKey:input,
+                        progress:{ [weak self] stage in
+                            guard !Task.isCancelled else { return }
+                            self?.message(stage == .keychain
+                                ? "正在读取钥匙串。若系统询问，信任本应用可选「始终允许」(Always Allow)。"
+                                : "正在翻译上方例句…")
+                        })
                     guard !Task.isCancelled,let self else{return}
                     self.message("连接成功  ·  "+result,.labelColor)
                 } catch {
@@ -248,7 +254,7 @@ import AppKit
             if !key.isEmpty {try APIKeyStore.store(key,for:TranslationPlan.endpoint(selected.address))}
             try owner.applyPlan(selected)
             window.close()
-            owner.banner.show("已启用 "+selected.label,"点入输入框，轻按 Ctrl 开始口述",seconds:3)
+            owner.banner.show("已启用 "+selected.label,"短按 Ctrl 并松开，等「请说普通话」再开口。",seconds:3)
         } catch {message(error.localizedDescription,.systemRed)}
     }
     @objc private func useLocal() {

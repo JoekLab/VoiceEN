@@ -154,6 +154,39 @@ struct PlanTests {
         }
     }
 
+    @MainActor private static func stages() async throws {
+        let plan = TranslationPlan(enabled:true,address:"https://provider.invalid")
+        var trace:[Translator.Stage]=[]
+        let report:Translator.Progress = { trace.append($0) }
+        let fakeRequest: (String,String,URL,String,String) async throws -> String = { _,_,_,_,_ in "OK" }
+        let result=try await Translator.viaAI(spoken,plan:plan,progress:report,
+            loadKey:{ _ in "example" },request:fakeRequest)
+        try check(trace == [.keychain,.provider] && result == "OK","keychain comes before provider")
+        trace.removeAll()
+        _=try await Translator.viaAI(spoken,plan:plan,unsavedKey:"example",progress:report,
+            loadKey:{ _ in fatalError("unsaved key touched keychain") },request:fakeRequest)
+        try check(trace == [.provider],"unsaved key should skip keychain")
+        trace.removeAll()
+        _=try await Translator.translate(spoken,plan:TranslationPlan(),local:{_ in "OK"},progress:report)
+        try check(trace == [.local],"local should skip keychain")
+        trace.removeAll()
+        let fallback=try await Translator.translate(spoken,plan:plan,local:{_ in "Offline"},progress:report,
+            remote:{ text,selected in
+                try await Translator.viaAI(text,plan:selected,progress:report,
+                    loadKey:{ _ in throw PlanError("模拟钥匙串拒绝") },request:fakeRequest)
+            })
+        try check(trace == [.keychain,.fallback] && fallback.text == "Offline","denied key must skip provider")
+        trace.removeAll()
+        let cancelled=Task {
+            try await Translator.viaAI(spoken,plan:plan,progress:report,loadKey:{ _ in
+                withUnsafeCurrentTask { $0?.cancel() }
+                return "example"
+            },request:{ _,_,_,_,_ in fatalError("request after cancellation") })
+        }
+        do { _=try await cancelled.value;throw Failure(description:"cancelled key lookup continued") }
+        catch is CancellationError { try check(trace == [.keychain],"late key lookup changed progress") }
+    }
+
     private static func cancellation() async throws {
         let plan = TranslationPlan(enabled: true, fallback: true)
         var localCalled = false
@@ -201,8 +234,9 @@ struct PlanTests {
             try roles()
             try storage()
             try await routing()
+            try await stages()
             try await cancellation()
-            print("PlanTests passed: URL validation, prompts, storage, routing, fallback, cancellation")
+            print("PlanTests passed: URL validation, prompts, storage, routing, keychain progress, fallback, cancellation")
         } catch let failure as Failure {
             print("PlanTests failed — \(failure.description)")
             exit(EXIT_FAILURE)

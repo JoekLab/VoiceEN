@@ -24,9 +24,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.4.2</string>
+	<string>1.4.3</string>
 	<key>CFBundleVersion</key>
-	<string>10</string>
+	<string>11</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>26.0</string>
 	<key>NSAccessibilityUsageDescription</key>
@@ -34,7 +34,7 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>按 Ctrl 口述，录音在本机识别。启用 AI 时会将识别出的文字发给你选择的翻译服务。</string>
+	<string>短按 Ctrl 松开后说话，再短按结束。录音在本机识别。启用 AI 时会将识别出的文字发给你选择的翻译服务。</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>使用本机普通话语音资源，不调用在线识别。</string>
 </dict>

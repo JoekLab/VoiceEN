@@ -15,6 +15,8 @@ codesign --force -s - --identifier local.qk.SpeakMandarinToEnglish.speech build/
 cp build/VoiceENSpeech "$APP/Contents/MacOS/"
 "${compiler[@]}" "${speech_sources[@]}" SpeechServiceTests.swift -o build/testSpeech
 build/testSpeech
+"${compiler[@]}" "${speech_sources[@]}" ProgressBanner.swift Preview.swift ProgressTests.swift -o build/testProgress
+build/testProgress
 "${compiler[@]}" CtrlTap.swift CtrlTapTests.swift -o build/testKeys
 build/testKeys
 "${compiler[@]}" TemporaryPaste.swift PasteTests.swift -o build/testPaste
@@ -29,7 +31,7 @@ build/testPlan
 "${compiler[@]}" "${speech_sources[@]}" Verify.swift -o build/verify
 "${compiler[@]}" Target.swift TemporaryPaste.swift Preview.swift EditorTests.swift -o build/testEditor
 "${compiler[@]}" "${speech_sources[@]}" Target.swift TemporaryPaste.swift Preview.swift CtrlTap.swift InputCheck.swift Setup.swift \
-    "${ai_sources[@]}" AISettings.swift App.swift -o "$APP/Contents/MacOS/VoiceEN"
+    "${ai_sources[@]}" AISettings.swift ProgressBanner.swift App.swift -o "$APP/Contents/MacOS/VoiceEN"
 codesign --force -s - --identifier local.qk.SpeakMandarinToEnglish "$APP"
 codesign --verify --deep --strict "$APP"
 echo "$APP"

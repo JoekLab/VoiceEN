@@ -8,6 +8,11 @@ import AppKit
     for code:UInt16 in [59,62] {
         precondition(!event(code,.control,1));precondition(event(code,[],1.12))
         precondition(!event(code,.control,2));precondition(!event(code,[],2.72))
+        precondition(t.heldTooLong)
+        precondition(!event(code,.control,2.8) && !t.heldTooLong)
+        precondition(event(code,[],2.94) && !t.heldTooLong)
+        precondition(!event(code,.control,20));precondition(!event(code,[],21,[2,1]) && !t.heldTooLong)
+        precondition(!event(code,.control,22));precondition(!event(code,[],23,[1,2],true) && !t.heldTooLong)
         precondition(!event(code,.control,3));precondition(!event(code,[],3.15,[2,1]))
         precondition(!event(code,.control,4));precondition(!event(code,[],4.15,[1,2]))
         precondition(!event(code,.control,5));precondition(!event(58,[.option,.control],5.1));precondition(!event(58,.control,5.2));precondition(!event(code,[],5.34))

@@ -37,7 +37,7 @@ import AppKit
         panel.hasShadow = true
         panel.isFloatingPanel = true
         panel.hidesOnDeactivate = false
-        panel.level = .floating
+        panel.level = .statusBar
         panel.appearance = NSAppearance(named: .darkAqua)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
         panel.contentView = body
@@ -91,9 +91,10 @@ import AppKit
         closeButton.action = #selector(closePreview)
     }
 
-    func show(text: String, status: String, hint: String, canRetry: Bool = false) {
+    func show(text: String, status: String, hint: String, canRetry: Bool = false, on display:NSScreen? = nil) {
         timeout?.invalidate()
-        let screen = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame
+        let screen = (display.flatMap { NSScreen.screens.contains($0) ? $0 : nil }
+                      ?? NSScreen.main ?? NSScreen.screens.first)?.visibleFrame
             ?? NSRect(x: 0, y: 0, width: 1024, height: 768)
         let width = min(560, screen.width - 32)
         let inset: CGFloat = 22

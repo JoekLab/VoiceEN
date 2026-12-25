@@ -37,7 +37,7 @@ enum SpeechFailure: Int32, LocalizedError {
     }
     var errorDescription: String? {
         switch self {
-        case .disconnected: return "语音服务重连失败，请稍后再按 Ctrl"
+        case .disconnected: return "语音服务重连失败，请稍后短按 Ctrl 重试"
         case .unavailable: return "本机普通话识别暂不可用，请稍后重试"
         case .missing: return "请在「译」菜单中点「检查离线语言包」"
         case .downloading: return "中文语音包正在下载，请稍后重试"

@@ -25,8 +25,8 @@ import ServiceManagement
             field.textColor=bold ? .labelColor:.secondaryLabelColor
             view.addSubview(field)
         }
-        label("轻按 Ctrl 说中文，再按一次输入英文",346,21,true)
-        label("先点入输入框。工具会自动粘贴到原来的光标处，不会发送消息。按 Esc 可在录音或翻译时取消。",297)
+        label("短按 Ctrl，松手说话，短按结束",346,21,true)
+        label("点入输入框，短按 Ctrl 后立即松开。看到「请说普通话」再开口。说完再短按一次，自动填入英文，不会发送。Esc 取消。",297)
         for (l,y,w) in [(micState,254,287),(axState,202,287),(summary,147,448)] {
             l.font=NSFont.systemFont(ofSize:14,weight:.medium)
             l.frame=NSRect(x:27,y:y,width:w,height:26)

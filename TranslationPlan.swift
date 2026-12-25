@@ -114,27 +114,37 @@ struct TranslatedMessage {
 }
 
 enum Translator {
+    enum Stage: Equatable { case keychain, provider, local, fallback }
+    typealias Progress = @MainActor (Stage) -> Void
     typealias Local=(String) async throws -> String
     typealias Remote=(String,TranslationPlan) async throws -> String
-    static func viaAI(_ text:String,plan:TranslationPlan,unsavedKey:String="") async throws -> String {
+    static func viaAI(_ text:String,plan:TranslationPlan,unsavedKey:String="",
+                      progress:Progress?=nil, loadKey:(URL) throws -> String? = APIKeyStore.load,
+                      request:(String,String,URL,String,String) async throws -> String = AIClient.translate) async throws -> String {
         let safe=try plan.checked()
         let endpoint=try TranslationPlan.endpoint(safe.address)
         try Task.checkCancellation()
         let key:String
         if unsavedKey.isEmpty {
-            guard let saved=try APIKeyStore.load(for:endpoint) else{throw PlanError("此接口还没有 API Key，请在「译」中设置。")}
+            await progress?(.keychain)
+            try Task.checkCancellation()
+            guard let saved=try loadKey(endpoint) else{throw PlanError("此接口还没有 API Key，请在「译」中设置。")}
             key=try TranslationPlan.validatedKey(saved)
         } else {key=try TranslationPlan.validatedKey(unsavedKey)}
         try Task.checkCancellation()
-        return try await AIClient.translate(text,model:safe.model,endpoint:endpoint,key:key,instruction:safe.style.instruction)
+        await progress?(.provider)
+        try Task.checkCancellation()
+        return try await request(text,safe.model,endpoint,key,safe.style.instruction)
     }
     static func translate(_ spoken:String,plan:TranslationPlan,local:Local,
-                          remote:Remote={try await viaAI($0,plan:$1)}) async throws -> TranslatedMessage {
+                          progress:Progress?=nil, remote:Remote?=nil) async throws -> TranslatedMessage {
         try Task.checkCancellation()
         var failure:String?
         if plan.enabled {
             do {
-                let text=try await remote(spoken,plan)
+                let text: String
+                if let remote { text = try await remote(spoken,plan) }
+                else { text = try await viaAI(spoken,plan:plan,progress:progress) }
                 try Task.checkCancellation()
                 return TranslatedMessage(text:text,source:plan.label,fallbackReason:nil)
             }catch {
@@ -143,6 +153,8 @@ enum Translator {
                 failure=(error as? LocalizedError)?.errorDescription ?? "AI 暂不可用"
             }
         }
+        try Task.checkCancellation()
+        await progress?(failure == nil ? .local : .fallback)
         try Task.checkCancellation()
         let text=try await local(spoken)
         try Task.checkCancellation()

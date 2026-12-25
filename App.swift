@@ -16,54 +16,6 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
     }
     return noErr
 }
-@MainActor final class Banner {
-    private let panel = NSPanel(contentRect:NSRect(x:0,y:0,width:400,height:76),styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
-    private let title = NSTextField(labelWithString:"")
-    private let note = NSTextField(labelWithString:"")
-    private let dot = NSView()
-    private var dismiss:Timer?
-    init() {
-        panel.isOpaque=false
-        panel.backgroundColor = .clear
-        panel.hasShadow = true
-        panel.ignoresMouseEvents=true
-        panel.hidesOnDeactivate=false
-        panel.level = .floating
-        panel.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary,.transient,.ignoresCycle]
-        let body=NSView(frame:panel.contentView!.bounds)
-        body.wantsLayer=true
-        body.layer?.backgroundColor=NSColor(srgbRed:0.065,green:0.085,blue:0.135,alpha:0.97).cgColor
-        body.layer?.cornerRadius=18
-        panel.contentView=body
-        dot.frame=NSRect(x:18,y:43,width:10,height:10)
-        dot.wantsLayer=true; dot.layer?.cornerRadius=5
-        body.addSubview(dot)
-        for (v,y,size) in [(title,36,16),(note,13,13)] {
-            v.frame=NSRect(x:38,y:y,width:345,height:23)
-            v.font = .systemFont(ofSize:CGFloat(size),weight:v === title ? .semibold : .regular)
-            v.textColor = v === title ? .white : NSColor(white:0.86,alpha:1)
-            v.lineBreakMode = .byTruncatingTail
-            body.addSubview(v)
-        }
-    }
-    func hide() {
-        dismiss?.invalidate()
-        panel.orderOut(nil)
-        title.stringValue=""
-        note.stringValue=""
-    }
-    func show(_ text:String,_ hint:String,recording:Bool=false,seconds:Double=0) {
-        dismiss?.invalidate()
-        title.stringValue=text
-        note.stringValue=hint
-        dot.layer?.backgroundColor = (recording ? NSColor.systemRed : NSColor.systemMint).cgColor
-        let rect=(NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? .zero
-        panel.setFrameOrigin(NSPoint(x:rect.midX-200,y:rect.minY+64))
-        panel.orderFrontRegardless()
-        if seconds>0 { dismiss=Timer.scheduledTimer(withTimeInterval:seconds,repeats:false){[weak self] _ in Task{@MainActor in self?.hide()}} }
-    }
-}
-
 @main @MainActor final class SpeakApp:NSObject, NSApplicationDelegate, NSMenuDelegate {
     var item:NSStatusItem!
     let menu = NSMenu()
@@ -86,7 +38,12 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
     func takeModifier(_ e:NSEvent) {
         guard e.type == .flagsChanged else{return}
         let active = ctrl.observe(code:e.keyCode,flags:e.modifierFlags,time:e.timestamp,counts:CtrlTap.counters(),mouse:NSEvent.pressedMouseButtons != 0)
-        if active && NSApp.modalWindow == nil {toggle()}
+        guard NSApp.modalWindow == nil else { return }
+        if active { toggle() }
+        else if ctrl.heldTooLong && task == nil {
+            if speech == nil { banner.screen = Banner.pointerScreen }
+            banner.explainHold(at:ProcessInfo.processInfo.systemUptime)
+        }
     }
     func attachModifierMonitor(){
         if let m=modifierMonitor {NSEvent.removeMonitor(m);modifierMonitor=nil}
@@ -108,6 +65,7 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
     var speech:AudioCapture?
     var destination:Destination?
     var task:Task<Void,Never>?
+    private var keychainNotice:Task<Void,Never>?
     var timer:Timer?
     var lastTap=Date.distantPast
     var turn=UUID()
@@ -157,6 +115,7 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
         return true
     }
     func applicationWillTerminate(_ notification:Notification) {
+        keychainNotice?.cancel()
         task?.cancel()
         Destination.cleanUp()
         timer?.invalidate()
@@ -207,9 +166,11 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
     func rebuild(){
         saveReadiness()
         menu.removeAllItems()
-        item.button?.toolTip=name+"  ·  "+plan.label+"  ·  "+shortcut
+        item.button?.toolTip=name+"  ·  "+plan.label+"  ·  短按 Ctrl，松手说话，再短按结束"
         add("口述中译英  ·  "+phase)
-        add((speech == nil ? "开始说中文" : "结束并输入英文")+"    "+shortcut,#selector(toggle))
+        if speech != nil || task == nil {
+            add((speech == nil ? "开始口述" : "结束并输入英文")+"    短按 "+shortcut,#selector(toggle))
+        }
         if speech != nil || task != nil { add("取消    Esc",#selector(cancel)) }
         if recent() != nil && speech == nil && task == nil {
             add("查看上次译文",#selector(showLast))
@@ -270,7 +231,7 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
                 return
             }
         }
-        do {try applyPlan(next);banner.show("已切换到"+plan.label,"点入输入框后轻按 Ctrl",seconds:2.5)}
+        do {try applyPlan(next);banner.show("已切换到"+plan.label,"短按 Ctrl 松开说话，说完再短按一次。",seconds:3)}
         catch {banner.show("设置未保存",error.localizedDescription,seconds:4)}
     }
     @objc func quit(){NSApp.terminate(nil)}
@@ -291,12 +252,34 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
     func openPane(_ section:String){
         if let u=URL(string:"x-apple.systempreferences:com.apple.preference.security?"+section){NSWorkspace.shared.open(u)}
     }
+    private func progress(_ label:String, _ title:String, _ hint:String) {
+        keychainNotice?.cancel()
+        keychainNotice=nil
+        phase=title
+        item.button?.title=label
+        banner.show(title,hint,working:true)
+    }
+    private func translating(_ stage:Translator.Stage, key:UUID) {
+        guard key == turn, !Task.isCancelled else { return }
+        let hint="请保持原来的光标位置    ·    Esc 取消"
+        switch stage {
+        case .keychain:
+            // Do not flash an authorization hint for a normal, instantaneous read.
+            keychainNotice=Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds:350_000_000)
+                guard let self, key == self.turn, !Task.isCancelled else { return }
+                self.progress("钥匙串",Banner.keyTitle,Banner.keyHint)
+            }
+        case .provider: progress("翻译","正在翻译 · "+sessionPlan.label,hint)
+        case .local: progress("翻译","正在本机翻译",hint)
+        case .fallback: progress("翻译","AI 暂不可用，正在改用本机翻译",hint)
+        }
+    }
     private func reconnecting(_ attempt:Int, key:UUID, recorded:Bool) {
         guard key == turn, !Task.isCancelled else { return }
-        phase="正在重连语音服务"
-        banner.show(phase+" · 第 \(attempt) 次",recorded
+        progress("重连","正在重连语音服务 · 第 \(attempt) 次",recorded
             ? "正在用刚才的录音重试，无需重说。Esc 取消"
-            : "请看到「请说普通话」后再开口。Esc 取消")
+            : "等红点和计时出现再开口    ·    Esc 取消")
     }
     private func updateReadiness(_ ready:Bool) {
         guard hasAssets != ready else { return }
@@ -327,7 +310,7 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
                 try await ensureSpeech(install:true,requireTranslation:true,key:key,quiet:true)
                 guard key==turn else{return}
                 reset()
-                banner.show("本地语音和翻译已就绪",shortcut+"   开始和结束",seconds:3)
+                banner.show("本地语音和翻译已就绪","短按 Ctrl 松开说话，说完再短按一次。",seconds:3)
             } catch {
                 guard key==turn else{return}
                 reset()
@@ -363,7 +346,7 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
     @objc func showLast(){
         guard let r=recent(),speech==nil,task==nil else{return}
         banner.hide()
-        preview.show(text:r.text,status:r.status,hint:r.hint,canRetry:retryTarget != nil)
+        preview.show(text:r.text,status:r.status,hint:r.hint,canRetry:retryTarget != nil,on:banner.screen)
     }
     private func retryLast() {
         guard let r=recent(),let original=retryTarget,task==nil,speech==nil else{return}
@@ -371,8 +354,7 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
         preview.hide()
         let token=UUID()
         turn=token
-        phase="正在输入"
-        item.button?.title="译…"
+        progress("写入","正在重新输入英文","请保持原来的光标位置")
         task=Task { @MainActor in
             try? await Task.sleep(nanoseconds:150_000_000)
             guard turn==token,!Task.isCancelled else{return}
@@ -396,6 +378,7 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
     }
     func unhookCancel(){if let e=escapeKey{UnregisterEventHotKey(e);escapeKey=nil}}
     func reset(){
+        keychainNotice?.cancel();keychainNotice=nil
         timer?.invalidate();timer=nil
         unhookCancel()
         _=speech?.stop();speech=nil
@@ -414,52 +397,70 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
         if speech != nil {finish();return}
         guard task == nil else{return}
         guard micOK && AXIsProcessTrusted() else {showStatus();return}
-        if NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid() && (setup.visible || aiSettings.visible) {banner.show("请先点入目标输入框","点入其他应用的输入框后，再轻按 Ctrl。",seconds:3);return}
+        banner.screen=Banner.pointerScreen
+        if NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid() && (setup.visible || aiSettings.visible) {banner.show("请先点入目标输入框","点入其他应用的输入框后，短按 Ctrl 并松开。",seconds:3);return}
         sessionPlan=plan
         preview.hide()
         let key=UUID();turn=key
         hookCancel()
-        phase="准备中";item.button?.title="译…"
-        banner.show("正在准备口述","看到「请说普通话」后再开口     Esc  取消")
+        progress("准备","正在准备口述","请松开 Ctrl，等红点和计时出现再说话    ·    Esc 取消")
         task=Task { @MainActor in
             do {
                 let dest=await Destination.start()
                 guard key==turn else{return}
                 if dest?.forbidden == true {reset();banner.show("此处不支持口述","请避开密码框或终端，点入普通输入框",seconds:4);return}
                 destination=dest
+                if let display=dest?.display { banner.screen=display }
                 try await ensureSpeech(install:false,requireTranslation:!sessionPlan.enabled,key:key)
                 guard key==turn else{return}
                 let rec=AudioCapture()
                 try rec.start()
-                speech=rec;phase="听写中";task=nil
-                item.button?.title="● 译"
+                speech=rec;phase="正在录音";task=nil
+                item.button?.title="● 录音"
                 let target=dest?.isInput == true ? "目标应用 · "+(dest?.appName ?? "") : "未找到输入框，结束后可复制"
-                banner.show("请说普通话    "+target,sessionPlan.label+"     "+shortcut+"  结束     Esc  取消",recording:true)
-                timer=Timer.scheduledTimer(withTimeInterval:60,repeats:false){[weak self] _ in Task{@MainActor in self?.finish()}}
+                banner.beginRecording(target:target,mode:sessionPlan.label)
+                startMeter(key:key)
             }catch {guard key==turn else{return};reset();banner.show("暂时无法开始",error.localizedDescription,seconds:6)}
         }
+    }
+    private func startMeter(key:UUID) {
+        let start=ProcessInfo.processInfo.systemUptime
+        let tick=Timer(timeInterval:0.1,repeats:true) { [weak self] timer in
+            MainActor.assumeIsolated {
+                guard let self, self.turn==key, let rec=self.speech else { timer.invalidate();return }
+                let now=ProcessInfo.processInfo.systemUptime
+                if now-start >= 60 { self.finish();return }
+                self.banner.updateRecording(rec.meter,now:now,elapsed:now-start)
+            }
+        }
+        timer=tick
+        RunLoop.main.add(tick,forMode:.common)
     }
     func finish(){
         guard let rec=speech else{return}
         timer?.invalidate();timer=nil
         let raw=rec.stop();speech=nil
+        let input=rec.meter
         let key=turn;let dest=destination;let selected=sessionPlan
-        item.button?.title="译…";phase="处理中"
-        banner.show("正在本机识别中文","请把光标留在原来的输入框     Esc  取消")
+        progress("识别","录音结束 · 正在识别中文","请保持原来的光标位置    ·    Esc 取消")
         task=Task { @MainActor in
             do{
+                guard !raw.isEmpty else { throw SpeechFailure.noSpeech }
                 let spoken=try await OnDevice.recognize(raw) { [weak self] attempt in
                     self?.reconnecting(attempt,key:key,recorded:true)
                 }
                 guard turn==key else{return}
                 try Task.checkCancellation()
-                banner.show("正在翻译  ·  "+selected.label,"请把光标留在原来的输入框     Esc  取消")
-                let result=try await Translator.translate(spoken,plan:selected,local:{try await OnDevice.translate($0)})
+                let result=try await Translator.translate(spoken,plan:selected,
+                    local:{try await OnDevice.translate($0)},progress:{ [weak self] stage in
+                        self?.translating(stage,key:key)
+                    })
                 let text=result.text
                 guard turn==key else{return}
-                phase="正在输入"
                 unhookCancel()
-                banner.show("正在输入英文","请保持原来的光标位置")
+                if let dest, dest.isInput {
+                    progress("写入","正在输入英文 · "+dest.appName,"请保持原来的光标位置，暂时不要打字")
+                }
                 var route=Destination.Route.none
                 let outcome=await dest?.insert(text,onRoute:{route=$0}) ?? .noField
                 guard turn==key else{return}
@@ -480,7 +481,11 @@ private func registeredKey(_ call:EventHandlerCallRef?, _ event:EventRef?, _ dat
                 if let error = error as? SpeechFailure, error != .noSpeech, error != .audio {
                     updateReadiness(false)
                 }
-                reset();banner.show("本次未生成英文",error.localizedDescription,seconds:6)
+                reset()
+                if error as? SpeechFailure == .noSpeech {
+                    let feedback=input.noSpeechMessage
+                    banner.show(feedback.title,feedback.hint,seconds:6,warning:true)
+                } else { banner.show("本次未生成英文",error.localizedDescription,seconds:6,warning:true) }
             }
         }
     }
